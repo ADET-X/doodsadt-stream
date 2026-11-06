@@ -129,7 +129,9 @@
       id += ".mp4";
     }
     showState("loading");
-    video.addEventListener("loadeddata", showVideo);
+    video.addEventListener("loadeddata", () => {
+      setTimeout(showVideo, 3000);
+    });
     video.addEventListener("error", () => showState("error"));
     video.src = "https://cdn.videy.co/" + encodeURIComponent(id);
     video.load();
