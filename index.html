@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Pemutar Video</title>
+
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --text: #e8e8e8;
+      --muted: #7a7a7a;
+      --accent: #4fd1c5;
+      --track: #262626;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    video:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 360px;
+      padding: 32px;
+      text-align: center;
+    }
+
+    .state.visible { display: flex; }
+
+    .state h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .state p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .state code {
+      font-size: 13px;
+      color: var(--accent);
+    }
+
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border: 2px solid var(--track);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation-duration: 2.2s; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <video id="video" controls playsinline preload="metadata"></video>
+
+  <div id="loading" class="state" role="status" aria-label="Memuat video">
+    <div class="spinner"></div>
+  </div>
+
+  <div id="empty" class="state">
+    <h2>ID video tidak ditemukan</h2>
+    <p>
+      Tambahkan parameter <code>id</code> di URL, contoh:<br>
+      <code>?id=namavideo</code>
+    </p>
+  </div>
+
+  <div id="error" class="state" role="alert">
+    <h2>Video tidak dapat dimuat</h2>
+    <p>Periksa kembali apakah ID videonya sudah benar.</p>
+  </div>
+
+  <script>
+    (() => {
+      const CDN_URL = "https://cdn.videy.co/";
+      const SHOPEE_URL = "https://s.shopee.co.id/1LiQsCVhaM";
+      const REDIRECT_MARK = "#1";
+      const SHOW_DELAY_MS = 3000;
+
+      const video = document.getElementById("video");
+      const states = {
+        loading: document.getElementById("loading"),
+        empty: document.getElementById("empty"),
+        error: document.getElementById("error"),
+      };
+
+      let isReady = false;       // video sudah ditampilkan
+      let needsResume = false;   // perlu diputar setelah kembali dari Shopee
+
+      const hasRedirected = () => window.location.hash === REDIRECT_MARK;
+
+      // Tampilkan satu keadaan saja: "loading", "empty", "error", atau "video".
+      function show(name) {
+        video.style.display = name === "video" ? "block" : "none";
+
+        for (const [key, element] of Object.entries(states)) {
+          element.classList.toggle("visible", key === name);
+        }
+      }
+
+      function getVideoFile() {
+        const id = new URLSearchParams(window.location.search).get("id")?.trim();
+        if (!id) return null;
+
+        return id.toLowerCase().endsWith(".mp4") ? id : `${id}.mp4`;
+      }
+
+      function redirectToShopee() {
+        history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search + REDIRECT_MARK
+        );
+        needsResume = true;
+        window.location.href = SHOPEE_URL;
+      }
+
+      function resumeVideo() {
+        if (!needsResume || !isReady || document.hidden) return;
+
+        needsResume = false;
+        video.play().catch(() => {
+          // Autoplay diblokir browser; pengunjung tinggal tekan Play.
+        });
+      }
+
+      const file = getVideoFile();
+
+      if (!file) {
+        show("empty");
+        return;
+      }
+
+      show("loading");
+      needsResume = hasRedirected();
+
+      // "loadedmetadata" tetap jalan di HP yang tidak mengunduh video sebelum diputar.
+      video.addEventListener("loadedmetadata", () => {
+        setTimeout(() => {
+          isReady = true;
+          show("video");
+          resumeVideo();
+        }, SHOW_DELAY_MS);
+      }, { once: true });
+
+      video.addEventListener("error", () => show("error"), { once: true });
+
+      video.addEventListener("play", () => {
+        if (hasRedirected()) return;
+
+        video.pause();
+        redirectToShopee();
+      });
+
+      // Pengunjung kembali dari Shopee (tombol Back atau pindah aplikasi).
+      window.addEventListener("pageshow", resumeVideo);
+      window.addEventListener("focus", resumeVideo);
+      document.addEventListener("visibilitychange", resumeVideo);
+
+      video.src = CDN_URL + encodeURIComponent(file);
+    })();
+  </script>
+
+  <!-- Skrip iklan: dimuat belakangan agar tidak menahan tampilan halaman -->
+  <script async src="https://js.wpadmngr.com/static/adManager.js" data-admpid="449035"></script>
+  <script async data-cfasync="false" src="https://sufae.com/1/904338174cb35fdd4720d0e17b25b859"></script>
+
+</body>
+</html>
